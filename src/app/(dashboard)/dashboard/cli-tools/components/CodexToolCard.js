@@ -229,6 +229,21 @@ wire_api = "responses"
           {!checkingCodex && codexStatus?.installed && (
             <>
               <div className="flex flex-col gap-2">
+                {/* Current Base URL */}
+                {codexStatus?.config && (() => {
+                  const parsed = codexStatus.config.match(/base_url\s*=\s*"([^"]+)"/);
+                  const currentBaseUrl = parsed ? parsed[1] : null;
+                  return currentBaseUrl ? (
+                    <div className="flex items-center gap-2">
+                      <span className="w-32 shrink-0 text-sm font-semibold text-text-main text-right">Current</span>
+                      <span className="material-symbols-outlined text-text-muted text-[14px]">arrow_forward</span>
+                      <span className="flex-1 px-2 py-1.5 text-xs text-text-muted truncate">
+                        {currentBaseUrl}
+                      </span>
+                    </div>
+                  ) : null;
+                })()}
+
                 {/* Base URL */}
                 <div className="flex items-center gap-2">
                   <span className="w-32 shrink-0 text-sm font-semibold text-text-main text-right">Base URL</span>
