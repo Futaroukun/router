@@ -62,14 +62,15 @@ export async function createNodeSqliteAdapter(filePath) {
     },
     exec(sql) { return db.exec(sql); },
     transaction(fn) {
-      // node:sqlite has no built-in transaction wrapper → manual BEGIN/COMMIT
-      db.exec("BEGIN");
+      // node:sqlite has no transaction wrapper. Use SAVEPOINT for nested support.
+      const sp = `sp_${Math.random().toString(36).slice(2)}`;
+      db.exec(`SAVEPOINT ${sp}`);
       try {
         const r = fn();
-        db.exec("COMMIT");
+        db.exec(`RELEASE ${sp}`);
         return r;
       } catch (e) {
-        try { db.exec("ROLLBACK"); } catch {}
+        try { db.exec(`ROLLBACK TO ${sp}`); db.exec(`RELEASE ${sp}`); } catch {}
         throw e;
       }
     },
