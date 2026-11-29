@@ -54,7 +54,7 @@ export async function POST(request) {
     if (storedHash) {
       isValid = await bcrypt.compare(password, storedHash);
     } else {
-      const initialPassword = process.env.INITIAL_PASSWORD || "merdeka";
+      const initialPassword = process.env.INITIAL_PASSWORD || "rapp";
       isValid = password === initialPassword;
     }
 

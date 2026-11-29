@@ -9,7 +9,7 @@ npm install -g routermod
 routermod
 ```
 
-Buka **http://localhost:1337** — password default: `merdeka`
+Buka **http://localhost:1337** — password default: `rapp`
 
 ## Fitur
 
