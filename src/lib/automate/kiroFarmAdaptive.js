@@ -1,10 +1,9 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { getAutomateConfig, updateAutomateConfig } from "@/lib/db/repos/automateRepo";
 import { makeKv } from "@/lib/db/helpers/kvStore";
 import { applyKiroFarmEnv } from "./kiroFarmConfig.js";
-import { findRunningKrgPids } from "@/lib/kiroSuspensionHook";
+import { findRunningKrgPids, kiroRegistrationConfig } from "@/lib/kiroSuspensionHook";
 
 /**
  * Adaptive Kiro farm proxy.
@@ -57,7 +56,7 @@ function minIntervalMs() {
 }
 
 export function kiroRegistrationLogPath() {
-  const dir = process.env.ROUTERMOD_KIRO_REG_DIR || path.join(os.homedir(), "reg");
+  const dir = kiroRegistrationConfig().cwd;
   return process.env.ROUTERMOD_KIRO_REG_LOG || path.join(dir, "krg_js.log");
 }
 

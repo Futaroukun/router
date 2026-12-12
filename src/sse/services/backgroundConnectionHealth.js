@@ -3,7 +3,7 @@ import * as log from "../utils/logger.js";
 import { isRefreshRejectedCooldown } from "./backgroundTokenRefresh.js";
 import { resolveKiroModels } from "open-sse/services/kiroModels.js";
 import { isKiroSuspension } from "open-sse/shared/kiroSuspension.js";
-import { runKiroSuspensionHook } from "@/lib/kiroSuspensionHook";
+import { runKiroSuspensionHook, isKiroRegistrationAvailable } from "@/lib/kiroSuspensionHook";
 import { maybeAdaptKiroFarmProxy } from "@/lib/automate/kiroFarmAdaptive";
 import { updateProviderCredentials, recordKiroRefreshRejection, REFRESH_REJECTED_PREFIX } from "./tokenRefresh.js";
 import { isKiroRefreshRejectionExpired } from "open-sse/shared/kiroRefreshState.js";
@@ -264,7 +264,7 @@ export async function runDeadAccountsCheck() {
       log.debug("BG_HEALTH", `Kiro farm adaptation skipped: ${err?.message}`);
     }
 
-    if (shouldTopUpKiroPool(refreshedConnections)) {
+    if (shouldTopUpKiroPool(refreshedConnections) && isKiroRegistrationAvailable()) {
       lastKiroPoolTopUpAt = Date.now();
       log.warn(
         "BG_HEALTH",

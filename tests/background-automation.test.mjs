@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 // Alias resolver register (same setup as the other integration tests)
 import { register } from "node:module";
@@ -135,7 +138,17 @@ test("suspended Kiro detection catches the upstream reason codes used for auto-d
   assert.equal(isKiroSuspension("invalid_grant"), false);
 });
 
-test("krg auto-trigger is singleton: repeated suspension triggers spawn once", () => {
+test("krg auto-trigger is singleton: repeated suspension triggers spawn once", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kiro-singleton-"));
+  fs.writeFileSync(path.join(dir, "krg.js"), "");
+  const previous = process.env.ROUTERMOD_KIRO_REG_DIR;
+  process.env.ROUTERMOD_KIRO_REG_DIR = dir;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ROUTERMOD_KIRO_REG_DIR;
+    else process.env.ROUTERMOD_KIRO_REG_DIR = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(process.env.ROUTERMOD_KIRO_REG_LOCK, { force: true });
+  });
   let spawns = 0;
   const runner = () => { spawns++; return { pid: process.pid + 100000 }; };
   const deps = { findRunningKrgPids: () => [] }; // ignore any real live batch

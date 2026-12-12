@@ -19,8 +19,11 @@ import fs from "node:fs";
  * No time-based cooldown is used — liveness of the process IS the gate.
  *
  * Overridable through env:
- *   ROUTERMOD_KIRO_REG_DIR    (default: $HOME/reg)
- *   ROUTERMOD_KIRO_REG_SCRIPT (default: krg.js)
+ *   ROUTERMOD_KIRO_REG_DIR    (default: script directory for an absolute override,
+ *                              otherwise $HOME/reg; relative to application cwd)
+ *   ROUTERMOD_KIRO_REG_SCRIPT (default: krg.js; relative to REG_DIR or absolute)
+ *   krg.js is optional and not bundled. Missing/unreadable scripts are skipped;
+ *   installing it or changing the overrides is detected on the next trigger.
  *   ROUTERMOD_KIRO_REG_ARGS   (default: "4" — register 4 replacement accounts per batch)
  *   ROUTERMOD_KIRO_REG_LOCK   (default: $TMPDIR/routermod-kiro-reg.lock)
  *   KRG_HUMAN                 (default: "1" — slow human-like typing, better
@@ -52,11 +55,35 @@ const MIN_TRIGGER_GAP_MS = 30_000;
 const SUPPRESS_LOG_GAP_MS = 60_000;
 let lastTriggeredAt = 0;
 let lastSuppressedLogAt = 0;
+let lastUnavailableConfig = null;
 
-function registrationConfig() {
+/** Optional registration is independent of token refresh and account use. */
+export function isKiroRegistrationAvailable() {
+  const config = kiroRegistrationConfig();
+  const script = path.resolve(config.cwd, config.script);
+  try {
+    if (!fs.statSync(config.cwd).isDirectory() || !fs.statSync(script).isFile()) throw new Error("not a file");
+    fs.accessSync(script, fs.constants.R_OK);
+    lastUnavailableConfig = null;
+    return true;
+  } catch {
+    if (lastUnavailableConfig !== script) {
+      lastUnavailableConfig = script;
+      console.warn(`[KIRO_HOOK] optional auto-registration unavailable: ${script}; install krg.js and set ROUTERMOD_KIRO_REG_SCRIPT (or ROUTERMOD_KIRO_REG_DIR). Existing accounts and token refresh are unaffected.`);
+    }
+    return false;
+  }
+}
+
+export function kiroRegistrationConfig() {
+  const configuredScript = process.env.ROUTERMOD_KIRO_REG_SCRIPT || "krg.js";
+  // An absolute script override must not depend on another user's $HOME/reg.
+  // Relative directories are resolved against the application working directory.
+  const cwd = path.resolve(process.env.ROUTERMOD_KIRO_REG_DIR
+    || (path.isAbsolute(configuredScript) ? path.dirname(configuredScript) : path.join(os.homedir(), "reg")));
   return {
-    cwd: process.env.ROUTERMOD_KIRO_REG_DIR || path.join(os.homedir(), "reg"),
-    script: process.env.ROUTERMOD_KIRO_REG_SCRIPT || "krg.js",
+    cwd,
+    script: path.resolve(cwd, configuredScript),
     args: (process.env.ROUTERMOD_KIRO_REG_ARGS || "4").split(/\s+/).filter(Boolean),
   };
 }
@@ -143,6 +170,7 @@ function defaultRunner({ cwd, script, args }) {
 export function runKiroSuspensionHook(connectionId = "unknown", runner = defaultRunner, deps = {}) {
   const label = String(connectionId || "unknown");
   const now = Date.now();
+  if (!isKiroRegistrationAvailable()) return false;
 
   // Root gate: is ANY krg.js actually running right now? This covers the case
   // where the lockfile was removed/crashed but a batch is still alive, and the
@@ -172,7 +200,7 @@ export function runKiroSuspensionHook(connectionId = "unknown", runner = default
   if (now - lastTriggeredAt < MIN_TRIGGER_GAP_MS) return false;
 
   lastTriggeredAt = now;
-  const config = registrationConfig();
+  const config = kiroRegistrationConfig();
   try {
     const child = runner(config);
     if (child && typeof child === "object" && "pid" in child && child.pid) {

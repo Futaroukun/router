@@ -8,6 +8,7 @@ import { register } from "node:module";
 register("./alias-resolver.mjs", import.meta.url);
 
 const {
+  kiroRegistrationLogPath,
   parseBatchResults,
   readBatchResultsSince,
   shouldSwitchKiroFarmProxy,
@@ -15,6 +16,21 @@ const {
 } = await import("../src/lib/automate/kiroFarmAdaptive.js");
 
 const BATCH = (ok, total = 4) => `BATCH FINISHED · RESULT: ${ok}/${total} SUCCESS\n`;
+
+test("adaptive log follows an absolute registration script override", t => {
+  const keys = ["ROUTERMOD_KIRO_REG_SCRIPT", "ROUTERMOD_KIRO_REG_DIR", "ROUTERMOD_KIRO_REG_LOG"];
+  const saved = keys.map(key => process.env[key]);
+  t.after(() => keys.forEach((key, i) => {
+    if (saved[i] === undefined) delete process.env[key];
+    else process.env[key] = saved[i];
+  }));
+  delete process.env.ROUTERMOD_KIRO_REG_DIR;
+  delete process.env.ROUTERMOD_KIRO_REG_LOG;
+  process.env.ROUTERMOD_KIRO_REG_SCRIPT = path.join(os.tmpdir(), "custom-registration", "signup.js");
+  assert.equal(kiroRegistrationLogPath(), path.join(os.tmpdir(), "custom-registration", "krg_js.log"));
+  process.env.ROUTERMOD_KIRO_REG_LOG = path.join(os.tmpdir(), "explicit.log");
+  assert.equal(kiroRegistrationLogPath(), process.env.ROUTERMOD_KIRO_REG_LOG);
+});
 
 function memoryKv(initial = null) {
   let value = initial;

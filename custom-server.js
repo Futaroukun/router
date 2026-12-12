@@ -3,12 +3,13 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 const crypto = require("crypto");
-const { spawn, spawnSync } = require("child_process");
+const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
 
-// Hardcoded listen address — no .env needed.
-const APP_PORT = "1337";
-const APP_HOSTNAME = "0.0.0.0";
+// Hosting panels expose the allocation as SERVER_PORT; ordinary deployments use PORT.
+// HOSTNAME is often a container ID, not a bind address. Use BIND_HOST to opt in.
+const APP_PORT = process.env.SERVER_PORT || process.env.PORT || "1337";
+const APP_HOSTNAME = process.env.BIND_HOST || "0.0.0.0";
 process.env.PORT = APP_PORT;
 process.env.HOSTNAME = APP_HOSTNAME;
 
@@ -28,11 +29,12 @@ let backgroundBackupStarted = false;
 let solanaBridgeChild = null;
 let solanaBridgeRestartTimer = null;
 let solanaBridgeStopping = false;
+let solanaBridgeStatus = null;
 let freepiBridgeChild = null;
 let freepiBridgeRestartTimer = null;
 let freepiBridgePollTimer = null;
 let freepiBridgeStopping = false;
-let freepiBridgeLastLogAt = 0;
+let freepiBridgeStatus = null;
 
 function startBackgroundConnectionHealthFromCustomServer() {
   if (backgroundHealthStarted) return;
@@ -184,20 +186,27 @@ function isSolanaBridgeHealthy(healthUrl) {
 }
 
 async function spawnSolanaBridge() {
+  if (solanaBridgeStatus === "unavailable") return;
   const cfg = solanaBridgeConfig();
   if (!cfg.python || !fs.existsSync(cfg.script)) {
-    console.error("[SolanaBridge] python or script missing — bridge not started");
+    solanaBridgeStatus = "unavailable";
+    console.warn("[SolanaBridge] optional bridge unavailable: Python or scripts/solana2api.py missing; setup: docs/optional-bridges.md. Restart RouterMod after setup.");
     return;
   }
   const hasXvfb = process.env.SOLANA2API_HEADLESS !== "1"
     && (fs.existsSync("/usr/bin/xvfb-run") || fs.existsSync("/usr/local/bin/xvfb-run"));
-  const preflight = spawnSync(cfg.python, ["-c", "import fastapi, uvicorn; from camoufox.async_api import AsyncCamoufox"], {
-    cwd: cfg.cwd, encoding: "utf8", timeout: 15_000,
+  const preflight = await new Promise((resolve) => {
+    require("child_process").execFile(cfg.python, ["-c", "import fastapi, uvicorn; from camoufox.async_api import AsyncCamoufox"], {
+      cwd: cfg.cwd, encoding: "utf8", timeout: 15_000,
+    }, (error, stdout, stderr) => resolve({ error, stderr }));
   });
-  if (preflight.error || preflight.status !== 0) {
-    console.error("[SolanaBridge] prerequisites unavailable; bridge skipped:", preflight.error?.message || preflight.stderr?.trim() || `exit ${preflight.status}`);
+  if (preflight.error) {
+    solanaBridgeStatus = "unavailable";
+    const reason = preflight.stderr?.trim().split("\n").pop() || preflight.error.message;
+    console.warn(`[SolanaBridge] optional bridge unavailable: ${reason}; Python: ${cfg.python}. Setup: docs/optional-bridges.md; restart RouterMod after setup. Other providers are unaffected.`);
     return;
   }
+  if (solanaBridgeStopping) return;
   const child = hasXvfb
     ? spawn("xvfb-run", ["-a", cfg.python, cfg.script], { cwd: cfg.cwd, stdio: ["ignore", "inherit", "inherit"], detached: false })
     : spawn(cfg.python, [cfg.script], { cwd: cfg.cwd, stdio: ["ignore", "inherit", "inherit"], detached: false, env: { ...process.env, SOLANA2API_HEADLESS: "1" } });
@@ -268,9 +277,13 @@ function isBridgeHealthy(healthUrl) {
 }
 
 async function spawnFreepiBridge() {
+  if (freepiBridgeChild || freepiBridgeStopping) return;
   const cfg = freepiBridgeConfig();
   if (!cfg.binary) {
-    console.error("[FreePiBridge] binary missing — run `node scripts/install-freepi-bridge.mjs`");
+    if (freepiBridgeStatus !== "missing-binary") {
+      console.warn("[FreePiBridge] optional bridge unavailable: binary missing — run `node scripts/install-freepi-bridge.mjs` (setup: docs/optional-bridges.md)");
+      freepiBridgeStatus = "missing-binary";
+    }
     return;
   }
   // Only start when a token exists; otherwise the bridge exits immediately.
@@ -286,6 +299,7 @@ async function spawnFreepiBridge() {
     detached: false,
   });
   freepiBridgeChild = child;
+  freepiBridgeStatus = "starting";
   console.log(`[FreePiBridge] starting ${cfg.binary} (pid ${child.pid || "?"})`);
   child.on("error", (err) => console.error("[FreePiBridge] spawn failed:", err.message));
   child.on("exit", (code) => {
@@ -310,18 +324,18 @@ async function startFreepiBridgeSupervisor() {
   if (freepiBridgeStopping || process.env.DISABLE_FREEPI_BRIDGE) return;
   const cfg = freepiBridgeConfig();
   if (await isBridgeHealthy(cfg.healthUrl)) {
-    if (Date.now() - freepiBridgeLastLogAt > 60000) {
+    if (freepiBridgeStatus !== "healthy") {
       console.log("[FreePiBridge] healthy — bridge running");
-      freepiBridgeLastLogAt = Date.now();
+      freepiBridgeStatus = "healthy";
     }
     return;
   }
   // The user may sign in AFTER RouterMod has started. Keep polling so the
   // bridge comes up as soon as the token appears — no manual restart needed.
   if (!freepiHasToken()) {
-    if (Date.now() - freepiBridgeLastLogAt > 60000) {
-      console.log("[FreePiBridge] waiting for FreePi sign-in from the Providers page");
-      freepiBridgeLastLogAt = Date.now();
+    if (freepiBridgeStatus !== "waiting") {
+      console.log("[FreePiBridge] optional bridge idle — waiting for FreePi sign-in from the Providers page (setup: docs/optional-bridges.md)");
+      freepiBridgeStatus = "waiting";
     }
     return;
   }
@@ -460,7 +474,15 @@ http.createServer = (...args) => {
 };
 
 if (require.main === module) {
-  const standaloneCustom = path.join(__dirname, ".next", "standalone", "custom-server.js");
+  // The generated entrypoint sets Next's standalone config and starts its server.
+  // Load it in this process, after installing the peer/auth and background hooks.
+  const standaloneServer = path.join(__dirname, "server.js");
+  if (fs.existsSync(standaloneServer)) {
+    require(standaloneServer);
+    return;
+  }
+  const buildDir = process.env.NEXT_DIST_DIR || ".next";
+  const standaloneCustom = path.join(__dirname, buildDir, "standalone", "custom-server.js");
   if (fs.existsSync(standaloneCustom)) {
     // Delegate to the standalone build's custom-server (alias-rewritten, supports
     // auto-resume tunnel on startup). Re-exec so it runs as the main module.
@@ -474,7 +496,6 @@ if (require.main === module) {
     child.on("exit", (code) => process.exit(code ?? 0));
     return;
   }
-  const nextBin = require.resolve("next/dist/bin/next");
-  process.argv = [process.argv[0], nextBin, "start", ...process.argv.slice(2)];
-  require(nextBin);
+  console.error(`[RouterMod] Standalone build not found. Run \`npm run build\` before starting (${buildDir}/standalone).`);
+  process.exitCode = 1;
 }
