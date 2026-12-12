@@ -39,7 +39,7 @@ RouterMod adalah AI gateway yang bisa dijalankan di komputer atau server sendiri
 - Atur model yang boleh diakses tiap API key serta urutan fallback melalui combo.
 - Pantau request, token, dan estimasi biaya. Halaman Top Models & Keys merangkum seluruh riwayat pemakaian.
 
-Untuk mulai, ikuti [Quick start](#quick-start), buka `http://localhost:1337`, lalu tambahkan provider dan buat API key. Password awal adalah `rapp` jika belum diganti atau diatur melalui `INITIAL_PASSWORD`.
+Untuk mulai, ikuti [Quick start](#quick-start), buka `http://localhost:1337`, lalu tambahkan provider dan buat API key. Password awal adalah `rafli` jika belum diganti atau diatur melalui `INITIAL_PASSWORD`.
 
 </details>
 
@@ -128,7 +128,7 @@ npm install -g @techwiz37/routermod
 routermod
 ```
 
-Open **[http://localhost:1337](http://localhost:1337)**. The initial dashboard password is `rapp` unless `INITIAL_PASSWORD` is set or a password has already been saved. Change it in Settings before making the dashboard publicly accessible.
+Open **[http://localhost:1337](http://localhost:1337)**. The initial dashboard password is `rafli` unless `INITIAL_PASSWORD` is set or a password has already been saved. Change it in Settings before making the dashboard publicly accessible.
 
 ### Run from source
 
@@ -227,7 +227,7 @@ Most settings are managed through the dashboard. For source deployments, optiona
 
 | Variable | Purpose | Default behavior |
 | --- | --- | --- |
-| `INITIAL_PASSWORD` | Initial dashboard password before a password is saved. | Falls back to `rapp`. |
+| `INITIAL_PASSWORD` | Initial dashboard password before a password is saved. | Falls back to `rafli`. |
 | `JWT_SECRET` | Secret used to sign dashboard sessions. | Generated and persisted in the data directory when unset. |
 | `DATA_DIR` | Custom directory for persistent application data. | `~/.routermod` on Linux/macOS; `%APPDATA%\routermod` on Windows. |
 | `AUTH_COOKIE_SECURE` | Set to `true` to require secure dashboard cookies. | HTTPS detection also uses the forwarded protocol. |

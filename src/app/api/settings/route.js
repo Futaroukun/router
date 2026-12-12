@@ -60,7 +60,7 @@ export async function PATCH(request) {
           return NextResponse.json({ error: localizedAuthMessage(locale, "invalidCurrentPassword") }, { status: 401 });
         }
       } else {
-        if (body.currentPassword && body.currentPassword !== "rapp") {
+        if (body.currentPassword && body.currentPassword !== "rafli") {
             return NextResponse.json({ error: localizedAuthMessage(locale, "invalidCurrentPassword") }, { status: 401 });
         }
       }
