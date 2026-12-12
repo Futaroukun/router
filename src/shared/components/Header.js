@@ -101,9 +101,9 @@ export default function Header({ onMenuClick, showMenuButton = true, sessionType
   };
 
   return (
-    <header className="shrink-0 flex items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 lg:px-8 py-2.5 sm:py-3 border-b-2 border-border bg-surface/95 backdrop-blur-md z-20 shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
+    <header className="rm-header shrink-0 flex items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 lg:px-8 py-2.5 sm:py-3 border-b-2 border-border bg-surface/95 backdrop-blur-md z-20 shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
       {/* Left side: Mobile menu + Logo brand (like login) */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="rm-header-brand flex items-center gap-2 sm:gap-3 min-w-0">
         {showMenuButton && (
           <button
             onClick={onMenuClick}
@@ -117,7 +117,7 @@ export default function Header({ onMenuClick, showMenuButton = true, sessionType
         {/* Brand with 3D R Logo (matching login page) */}
         <Link href={sessionType === "apiKey" ? "/dashboard-keys" : "/dashboard"} className="flex items-center gap-2 group shrink-0">
           <Soft3DLogo className="size-7 sm:size-8" />
-          <div className="hidden min-[380px]:flex flex-col leading-none">
+          <div className="hidden min-[480px]:flex flex-col leading-none">
             <span className="font-mono text-xs sm:text-sm font-black tracking-wider text-text-main">
               ROUTER<span className="text-[var(--color-primary)]">MOD</span>
             </span>
@@ -143,7 +143,7 @@ export default function Header({ onMenuClick, showMenuButton = true, sessionType
       </div>
 
       {/* Right actions */}
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="rm-header-actions flex items-center gap-1 shrink-0">
         {displayName && (loginMethod === "OIDC" || loginMethod === "SAML") && (
           <div
             className="hidden sm:flex items-center max-w-[220px] px-3 py-1.5 rounded-full border border-border bg-surface/70 text-xs text-text-muted truncate"
@@ -182,7 +182,7 @@ function HeaderSearch() {
   if (!visible) return null;
 
   return (
-    <div className="relative w-[160px] sm:w-[220px]">
+    <div className="rm-header-search relative w-[160px] sm:w-[220px]">
       <span className="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-text-muted text-[16px] pointer-events-none">
         search
       </span>

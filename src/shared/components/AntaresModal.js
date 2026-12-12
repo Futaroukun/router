@@ -59,7 +59,7 @@ export default function AntaresModal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative w-[calc(100%-1rem)] sm:w-full bg-[var(--t-card)] border border-[var(--t-line)] rounded-[14px]",
+          "relative min-w-0 w-full bg-[var(--t-card)] border border-[var(--t-line)] rounded-[14px]",
           "shadow-[0_24px_60px_rgba(0,0,0,0.55)]",
           "max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-1.25rem)] md:max-h-[calc(100dvh-2rem)] flex flex-col my-auto overflow-hidden",
           sizes[size],
@@ -76,7 +76,7 @@ export default function AntaresModal({
             <button
               onClick={onClose}
               aria-label="Close"
-              className="shrink-0 size-8 rounded-[9px] border border-[var(--t-line)] bg-transparent text-[var(--t-muted)] hover:text-[var(--t-ink)] hover:bg-[var(--t-raised)] transition-colors flex items-center justify-center"
+              className="shrink-0 size-11 sm:size-8 rounded-[9px] border border-[var(--t-line)] bg-transparent text-[var(--t-muted)] hover:text-[var(--t-ink)] hover:bg-[var(--t-raised)] transition-colors flex items-center justify-center"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>

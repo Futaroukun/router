@@ -81,7 +81,7 @@ export default function KeyDashboardLayout({ children, onLogout }) {
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button type="button" className="absolute inset-0 bg-black/60 backdrop-blur-[2px] cursor-pointer" onClick={() => setSidebarOpen(false)} aria-label={translate("Close sidebar")} tabIndex={-1} />
-          <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={translate("Navigation")} className="key-dashboard-drawer relative h-full w-[280px] max-w-[calc(100vw-24px)] shadow-[12px_0_40px_rgba(0,0,0,0.45)]">
+          <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={translate("Navigation")} className="rm-mobile-drawer key-dashboard-drawer relative h-full w-[280px] max-w-[calc(100vw-24px)] shadow-[12px_0_40px_rgba(0,0,0,0.45)]">
             <Sidebar sessionType="apiKey" onClose={() => setSidebarOpen(false)} />
           </div>
         </div>

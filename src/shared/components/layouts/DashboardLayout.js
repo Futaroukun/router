@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useNotificationStore } from "@/store/notificationStore";
 import Sidebar from "../Sidebar";
@@ -119,6 +119,33 @@ function getToastStyle(type) {
 
 export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const drawerRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const previousFocus = triggerRef.current;
+    const targets = () => [...drawerRef.current.querySelectorAll('a[href], button:not([disabled])')].filter(el => el.getClientRects().length);
+    targets()[0]?.focus();
+    const handleKey = (event) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+      if (event.key !== "Tab") return;
+      const list = targets();
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onResize = () => { if (desktop.matches) setSidebarOpen(false); };
+    document.addEventListener("keydown", handleKey);
+    desktop.addEventListener("change", onResize);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      desktop.removeEventListener("change", onResize);
+      previousFocus?.focus();
+    };
+  }, [sidebarOpen]);
   // Desktop sidebar collapse (persisted so it survives navigation).
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showCommunity, setShowCommunity] = useState(false);
@@ -193,7 +220,7 @@ export default function DashboardLayout({ children }) {
   }, []);
 
   return (
-    <div className="flex h-screen w-full overflow-clip bg-bg">
+    <div className="flex h-dvh w-full overflow-clip bg-bg">
       {!isWorkspace && <PageLoadBadge />}
       {showCommunity && <CommunityPopup onClose={dismissCommunity} />}
       <div className="fixed top-4 right-4 z-[300] flex w-[min(92vw,380px)] flex-col gap-2">
@@ -246,16 +273,18 @@ export default function DashboardLayout({ children }) {
       </div>
 
       {/* Sidebar - Mobile */}
-      <div
-        className={`fixed inset-y-0 left-0 z-50 w-[280px] max-w-[calc(100vw-24px)] transform shadow-[12px_0_40px_rgba(0,0,0,0.45)] lg:hidden transition-transform duration-300 ease-out ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+      {sidebarOpen && <div
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={translate("Navigation")}
+        className="rm-mobile-drawer fixed inset-y-0 left-0 z-50 w-[280px] max-w-[calc(100vw-24px)] shadow-[12px_0_40px_rgba(0,0,0,0.45)] lg:hidden"
       >
         <Sidebar onClose={() => setSidebarOpen(false)} />
-      </div>
+      </div>}
 
       {/* Main content */}
-      <main className="flex flex-col flex-1 h-full min-w-0 relative overflow-x-clip transition-colors duration-300 isolate bg-[var(--color-bg)] text-[var(--color-text)]">
+      <main inert={sidebarOpen} className="flex flex-col flex-1 h-full min-w-0 relative overflow-x-clip transition-colors duration-300 isolate bg-[var(--color-bg)] text-[var(--color-text)]">
         {/* Top Accent Reticle (identical to login) */}
         <div className="fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-transparent via-[var(--color-primary)] to-transparent z-50 pointer-events-none opacity-80" />
 
@@ -265,6 +294,7 @@ export default function DashboardLayout({ children }) {
             if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches) {
               toggleSidebar();
             } else {
+              triggerRef.current = document.activeElement;
               setSidebarOpen(true);
             }
           }}

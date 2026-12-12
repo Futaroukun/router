@@ -109,7 +109,7 @@ export default function Modal({
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 p-4 border-t-2 border-black bg-bg-alt">
+          <div className="shrink-0 flex flex-wrap items-center justify-end gap-3 p-4 border-t-2 border-black bg-bg-alt">
             {footer}
           </div>
         )}

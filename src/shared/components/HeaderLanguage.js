@@ -52,7 +52,7 @@ export default function HeaderLanguage() {
   };
 
   return (
-    <div className="inline-flex items-center gap-1.5 border-2 border-border bg-surface-2 shadow-[2px_2px_0px_var(--color-border)] rounded-full p-0.5">
+    <div className="rm-header-language inline-flex items-center gap-1.5 border-2 border-border bg-surface-2 shadow-[2px_2px_0px_var(--color-border)] rounded-full p-0.5">
       <button
         type="button"
         onClick={() => switchLocale("id")}

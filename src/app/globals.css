@@ -1,4 +1,3 @@
-/* source() sets scan base to src/ for both webpack + Turbopack; auto-detection still skips binaries + gitignore */
 @import "tailwindcss" source("../../");
 
 /* Self-hosted UI fonts. Keeping these local removes the render-blocking
@@ -240,9 +239,9 @@ select {
   --shadow-focus: var(--shadow-focus);
 
   /* Font - Inter primary, Apple system fallback */
-  --font-sans: var(--font-ui), var(--font-inter), -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  --font-terminator: var(--font-terminator), 'Orbitron', 'Chakra Petch', sans-serif;
-  --font-mono: var(--font-mono), 'JetBrains Mono', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-terminator: 'Orbitron', 'Chakra Petch', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 /* Base */
@@ -7140,5 +7139,60 @@ body .material-symbols-outlined {
   .console-viewport { height: clamp(340px, 52dvh, 560px); }
   .console-footer { padding: 8px 12px; font-size: 10px; }
   .console-empty { padding: 28px 16px; }
+}
+
+/* Mobile content primitives: constrain children, not the entire page. Tables
+   keep their column widths and scroll in their own region. */
+html, body { min-width: 0; }
+body { overflow-wrap: break-word; }
+.an-table-wrap { min-width: 0; max-width: 100%; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.an-table-wrap::-webkit-scrollbar { display: block; height: 6px; }
+.material-symbols-outlined { flex-shrink: 0; vertical-align: middle; }
+/* A failed icon font must never expose its long ligature names. Preserve a
+   visible neutral marker; controls retain their accessible text/labels. */
+html.icons-unavailable:not(.fonts-loaded) .material-symbols-outlined {
+  visibility: visible; display: inline-flex; width: 18px; height: 18px;
+  overflow: hidden; font-size: 0 !important; align-items: center; justify-content: center;
+}
+html.icons-unavailable:not(.fonts-loaded) .material-symbols-outlined::before {
+  content: ''; width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px;
+}
+@media (max-width: 639px) {
+  .an-panel-head { flex-wrap: wrap; }
+  .an-panel-head > .min-w-0.flex-1 { min-width: 55%; }
+  .an-panel-actions { flex-wrap: wrap; flex-basis: 100%; min-width: 0; margin-left: 0; }
+  .an-panel-actions > * { max-width: 100%; }
+  .an-btn, .rm-button { min-height: 44px; max-width: 100%; height: auto; white-space: normal; padding-block: 9px; }
+  :is(.an-input, .an-input.mono, .an-select, .lm-search-input, .lm-playground-input) { font-size: 16px; min-height: 44px; }
+  .an-eye { width: 44px; height: 44px; }
+  .an-input.eye { padding-right: 52px; }
+  .an-stat-label, .an-stat-value, .live-models-tile strong { overflow-wrap: anywhere; }
+  .an-panel-title, .an-panel-sub { overflow-wrap: anywhere; line-height: 1.5; }
+  .topup-packs { grid-template-columns: minmax(0, 1fr); }
+  .lf-header { flex-wrap: wrap; }
+  .lf-header-right { flex-wrap: wrap; margin-left: auto; }
+  .lf-meta-row, .lrm-footer, .lrm-tokens { flex-wrap: wrap; }
+  .lf-card-body { padding: 18px 16px; }
+  .lf-error-msg, .lf-default-pwd { overflow-wrap: anywhere; flex-wrap: wrap; }
+}
+@media (max-width: 1023px) {
+  .rm-mobile-drawer aside { width: 100%; }
+  .rm-mobile-drawer aside a { min-height: 44px; }
+  .rm-mobile-drawer :is(nav a, nav button) { min-height: 44px; height: auto; padding-block: 10px; }
+  .rm-mobile-drawer button[aria-label] { min-width: 44px; min-height: 44px; }
+}
+
+/* Shared chrome: search gets its own row before it can squeeze navigation. */
+@media (max-width: 767px) {
+  .rm-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .rm-header-actions { display: contents; }
+  .rm-header-brand { grid-column: 1; grid-row: 1; }
+  .rm-header-actions > :not(.rm-header-search) { grid-row: 1; }
+  .rm-header { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .rm-header-search { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; }
+  .rm-header button { min-width: 44px; min-height: 44px; }
+  .rm-header-language { gap: 0; padding: 0; border-radius: 12px; }
+  .rm-header-language button { width: 44px; height: 44px; padding: 8px; transform: none; }
+  .rm-header-search input { height: 44px; font-size: 16px; padding-right: 48px; }
 }
 

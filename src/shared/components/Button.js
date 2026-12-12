@@ -77,7 +77,7 @@ export default function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-bold uppercase tracking-wider transition-all duration-150 ease-out cursor-pointer",
+        "rm-button inline-flex items-center justify-center gap-2 font-bold uppercase tracking-wider transition-all duration-150 ease-out cursor-pointer",
         "border-2 border-border shadow-[2.5px_3px_0px_var(--color-border)] hover:-translate-y-0.5 hover:shadow-[3px_4px_0px_var(--color-border)] active:translate-y-0 active:shadow-[1px_1px_0px_var(--color-border)]",
         "disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-[2px_2px_0px_var(--color-border)]",
         variants[variant],

@@ -5,7 +5,12 @@
   var SPEC = '24px "' + FAMILY + '"';
 
   function show() {
+    root.classList.remove('icons-unavailable');
     root.classList.add('fonts-loaded');
+  }
+
+  function fallback() {
+    if (!root.classList.contains('fonts-loaded')) root.classList.add('icons-unavailable');
   }
 
   // The icon font is a few MB and is often still downloading on mobile. Never
@@ -27,7 +32,7 @@
   }
 
   if (!doc.fonts || !doc.fonts.load) {
-    show();
+    fallback();
     return;
   }
 
@@ -39,18 +44,18 @@
         } else if (remaining > 0) {
           setTimeout(function () { attempt(remaining - 1); }, 250);
         } else {
-          show(); // never leave icons invisible forever
+          fallback();
         }
       })
       .catch(function () {
         if (remaining > 0) {
           setTimeout(function () { attempt(remaining - 1); }, 250);
         } else {
-          show();
+          fallback();
         }
       });
   }
 
   attempt(80); // up to ~20s of polling for slow mobile connections
-  setTimeout(show, 30000); // absolute safety net
+  setTimeout(fallback, 30000); // Never reveal a failed font as raw words.
 })();
