@@ -181,7 +181,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
   // When withTools is set, mirror a real coding-agent request: some models
   // answer fine to a plain chat but fail as soon as a tool schema is present.
   // Realistic by default: every model-test surface in RouterMod (UI buttons,
-  // bulk test, provider health check, WhatsApp .models) must verify the model
+  // bulk test, provider health check) must verify the model
   // answers when a tool schema is present, like a real coding agent does.
   // Pass { withTools: false } explicitly only for a plain-chat-only probe.
   const withTools = options.withTools !== false;

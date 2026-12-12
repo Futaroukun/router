@@ -12,11 +12,6 @@ export async function register() {
     const { startWarpAutoStart } = await import("@/lib/network/warpAutoStart");
     startWarpAutoStart();
 
-    // WhatsApp worker is supervised here too — one app start brings up the
-    // proxy, the bot and RouterMod itself. Telegram needs no worker (Bot API).
-    const { startBotSupervisor } = await import("@/lib/automate/botSupervisor");
-    startBotSupervisor();
-
     // Kiro farming options (proxy on/off, human-like on/off) are stored in the
     // automate config and pushed into env for the krg.js child process.
     const { initKiroFarmEnv } = await import("@/lib/automate/kiroFarmConfig");

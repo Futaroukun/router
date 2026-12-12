@@ -17,7 +17,6 @@ const DEFAULT_CONFIG = {
   timeWindowHours: 1,
   telegramBotToken: "",
   telegramChatId: "",
-  whatsappRecipient: "",
   kiroFarmProxy: true,
   kiroFarmHuman: true,
 };
@@ -87,14 +86,7 @@ export default function AutomatePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [testingWa, setTestingWa] = useState(false);
   const [activeTab, setActiveTab] = useState("config");
-  const [waState, setWaState] = useState("loading");
-  const [botNumber, setBotNumber] = useState("");
-  const [pairing, setPairing] = useState(null);
-  const [freshPairing, setFreshPairing] = useState(false);
-  const [pairingBusy, setPairingBusy] = useState(false);
-  const [pairingError, setPairingError] = useState("");
   const addNotification = useNotificationStore((state) => state.addNotification);
   const notify = (type, message) => addNotification({ type, message: translate(message || "") });
 
@@ -104,54 +96,6 @@ export default function AutomatePage() {
     loadConfig();
     loadStats();
   }, []);
-
-  useEffect(() => {
-    if (activeTab !== "notifications") return;
-    const controller = new AbortController();
-    let timer;
-    async function poll() {
-      try {
-        const response = await fetch("/api/automate/whatsapp", { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) throw new Error();
-        const { state } = await response.json();
-        if (controller.signal.aborted) return;
-        setWaState(state);
-        if (state === "connected") setPairing(null);
-      } catch {
-        if (!controller.signal.aborted) setWaState("unavailable");
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(poll, 3000);
-      }
-    }
-    poll();
-    return () => { controller.abort(); clearTimeout(timer); setWaState("loading"); };
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (!pairing) return;
-    const timer = setTimeout(() => setPairing(null), Math.max(0, pairing.expiresAt - Date.now()));
-    return () => clearTimeout(timer);
-  }, [pairing]);
-
-  const handlePair = async (event, fresh = false) => {
-    event.preventDefault();
-    setPairingError("");
-    setPairingBusy(true);
-    try {
-      const response = await fetch("/api/automate/whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ number: botNumber, fresh }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || translate("Could not request a pairing code"));
-      setPairing(data);
-    } catch (error) {
-      setPairingError(error.message);
-    } finally {
-      setPairingBusy(false);
-    }
-  };
 
   const loadConfig = async () => {
     try {
@@ -200,10 +144,7 @@ export default function AutomatePage() {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        const data = await res.json();
-        setConfig((current) => current.whatsappRecipient === payload.whatsappRecipient
-          ? { ...current, failureThreshold, timeWindowValue, timeWindowUnit, whatsappRecipient: data.whatsappRecipient }
-          : { ...current, failureThreshold, timeWindowValue, timeWindowUnit });
+        setConfig((current) => ({ ...current, failureThreshold, timeWindowValue, timeWindowUnit }));
         notify("success", "Configuration saved successfully");
       } else {
         const err = await res.json().catch(() => ({}));
@@ -248,30 +189,6 @@ export default function AutomatePage() {
     }
   };
 
-  const handleTestWhatsApp = async () => {
-    if (!config.whatsappRecipient) {
-      notify("warning", "WhatsApp recipient is required");
-      return;
-    }
-    setTestingWa(true);
-    try {
-      const res = await fetch("/api/automate/test-whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient: config.whatsappRecipient }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        if (data.delivered) notify("success", "Test message delivered on WhatsApp");
-        else notify("warning", data.error || "Test message queued for WhatsApp");
-      } else notify("error", data.error || "Failed to queue test message");
-    } catch (error) {
-      notify("error", error.message || "Failed to queue test message");
-    } finally {
-      setTestingWa(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="an-scope an-shell automate-page flex min-w-0 flex-col gap-5">
@@ -293,14 +210,6 @@ export default function AutomatePage() {
     { value: "notifications", label: translate("Notifications"), icon: "notifications" },
     { value: "stats", label: translate("Statistics"), icon: "bar_chart" },
   ];
-
-  const waStatusText = translate({
-    loading: "Checking WhatsApp connection…",
-    unavailable: "WhatsApp bot service unavailable. Checking again automatically.",
-    reconnecting: "Reconnecting the existing WhatsApp session…",
-    disconnected: "WhatsApp bot not connected",
-    connected: "WhatsApp bot connected",
-  }[waState] || "Checking WhatsApp connection…");
 
   return (
     <div className="an-scope an-shell automate-page flex min-w-0 flex-col gap-4 sm:gap-6">
@@ -495,7 +404,7 @@ export default function AutomatePage() {
       )}
 
       {activeTab === "notifications" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <section className="an-card lf-card sk-anim">
             <CardHead
               icon="send"
@@ -544,124 +453,6 @@ export default function AutomatePage() {
                   {testing ? translate("Sending...") : translate("Send Test Message")}
                 </button>
               </form>
-            </div>
-          </section>
-
-          <section className="an-card lf-card sk-anim">
-            <CardHead
-              icon="chat"
-              title={translate("WhatsApp Notifications")}
-              description={translate("Send alerts via this project's WhatsApp bot")}
-            />
-            <div className="lf-card-body">
-              <p role="status" className="lf-card-desc">{waStatusText}</p>
-
-              {(waState !== "connected" && waState !== "loading" || freshPairing) && (
-                <form onSubmit={(event) => handlePair(event, freshPairing || waState !== "disconnected")} className="lf-form">
-                  <Field
-                    id="automate-wa-bot"
-                    label={translate("Bot phone number")}
-                    icon="phone_iphone"
-                    hint={translate("This project creates and stores its own WhatsApp session. The number you enter is the account that will send alerts.")}
-                  >
-                    <input
-                      id="automate-wa-bot"
-                      type="tel"
-                      autoComplete="off"
-                      required
-                      maxLength={32}
-                      value={botNumber}
-                      onChange={(event) => setBotNumber(event.target.value)}
-                      disabled={pairingBusy || !!pairing}
-                      placeholder="+62 …"
-                      className="an-input mono"
-                    />
-                  </Field>
-                  {!pairing && (
-                    <button type="submit" disabled={pairingBusy || !botNumber.trim()} className="an-btn an-primary an-full lf-submit-btn">
-                      {pairingBusy && <span className="material-symbols-outlined lf-spin">autorenew</span>}
-                      {translate(pairingBusy ? "Requesting code…" : freshPairing || waState !== "disconnected" ? "Reset session and request pairing code" : "Request pairing code")}
-                    </button>
-                  )}
-                  {freshPairing && waState === "connected" && !pairing && (
-                    <button type="button" onClick={() => setFreshPairing(false)} className="an-btn an-ghost an-full lf-submit-btn">
-                      {translate("Cancel")}
-                    </button>
-                  )}
-                  {pairingError && (
-                    <div className="an-msg err" role="alert">
-                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">error</span>
-                      <span>{pairingError}</span>
-                    </div>
-                  )}
-                  {pairing && (
-                    <div className="an-cmd" role="status">
-                      <span className="k">{translate("Pairing code")}</span>
-                      <code className="select-all text-base font-semibold tracking-wider">{pairing.code}</code>
-                    </div>
-                  )}
-                  {pairing && (
-                    <p className="lf-card-desc">
-                      {translate("On the bot’s phone, open WhatsApp → Linked devices → Link a device → Link with phone number instead. Do not share this code.")}
-                    </p>
-                  )}
-                </form>
-              )}
-
-              {waState === "connected" && !freshPairing && (
-                <form className="lf-form" onSubmit={(event) => event.preventDefault()}>
-                  <Field
-                    id="automate-wa-target"
-                    label={translate("Recipient number or group invite link")}
-                    icon="group"
-                    hint={translate("Save a group invite first so the bot can join. A group admin may need to approve the request.")}
-                  >
-                    <input
-                      id="automate-wa-target"
-                      type="text"
-                      autoComplete="off"
-                      maxLength={256}
-                      value={config.whatsappRecipient.replace(/@s\.whatsapp\.net$/, "")}
-                      onChange={(event) => setConfig({ ...config, whatsappRecipient: event.target.value })}
-                      placeholder="+62 … / https://chat.whatsapp.com/…"
-                      className="an-input mono"
-                    />
-                  </Field>
-                  <Field
-                    id="automate-wa-admins"
-                    label={translate("Admin numbers for .keys")}
-                    icon="admin_panel_settings"
-                    hint={translate("Comma separated. Only these numbers may use .keys in private chat; group admins always can.")}
-                  >
-                    <input
-                      id="automate-wa-admins"
-                      type="text"
-                      autoComplete="off"
-                      maxLength={512}
-                      value={config.whatsappAdminNumbers || ""}
-                      onChange={(event) => setConfig({ ...config, whatsappAdminNumbers: event.target.value })}
-                      placeholder="628123456789, 628987654321"
-                      className="an-input mono"
-                    />
-                  </Field>
-                  <button
-                    type="button"
-                    onClick={handleTestWhatsApp}
-                    disabled={testingWa || saving || !config.whatsappRecipient || /^https?:/i.test(config.whatsappRecipient.trim())}
-                    className="an-btn an-primary an-full lf-submit-btn"
-                  >
-                    {testingWa && <span className="material-symbols-outlined lf-spin">autorenew</span>}
-                    {translate(testingWa ? "Queuing..." : "Queue Test Message")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setPairingError(""); setPairing(null); setFreshPairing(true); }}
-                    className="an-btn an-ghost an-full lf-submit-btn"
-                  >
-                    {translate("Use a different number")}
-                  </button>
-                </form>
-              )}
             </div>
           </section>
         </div>

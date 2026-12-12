@@ -173,7 +173,6 @@ export const TABLES = {
       timeWindowHours: "INTEGER DEFAULT 1",
       telegramBotToken: "TEXT",
       telegramChatId: "TEXT",
-      whatsappRecipient: "TEXT",
       data: "TEXT NOT NULL",
     },
   },

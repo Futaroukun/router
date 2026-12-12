@@ -1,6 +1,5 @@
 import { getAutomateConfig, recordFailure, getRecentFailures } from "@/lib/db/repos/automateRepo";
 import { updateProviderConnection } from "@/lib/localDb";
-import { enqueueWhatsAppMessage } from "./whatsappQueue.js";
 import { formatNotificationTime } from "./notificationFormat.js";
 import { resolveProviderId } from "@/shared/constants/providers.js";
 import { KIRO_LIMIT_REACTIVATION_MS, KIRO_LIMIT_REACTIVATION_FIELD } from "open-sse/config/errorConfig.js";
@@ -17,16 +16,6 @@ function formatWindow(config) {
   const unit = WINDOW_UNIT_LABELS[config.timeWindowUnit] || "jam";
   const value = Number(config.timeWindowValue) || Math.round(Number(config.timeWindowHours) || 1);
   return `${value} ${unit}`;
-}
-
-async function sendWhatsAppNotification(recipient, message) {
-  try {
-    enqueueWhatsAppMessage(recipient, message);
-    return true;
-  } catch (error) {
-    console.error("[AUTOMATE] Failed to enqueue WhatsApp notification:", error.message);
-    return false;
-  }
 }
 
 async function sendTelegramNotification(botToken, chatId, message) {
@@ -88,10 +77,6 @@ export async function trackModelFailure(provider, model, connectionId, error) {
 
             if (config.telegramBotToken && config.telegramChatId) {
               await sendTelegramNotification(config.telegramBotToken, config.telegramChatId, message);
-            }
-
-            if (config.whatsappRecipient) {
-              await sendWhatsAppNotification(config.whatsappRecipient, message);
             }
           }
         } catch (err) {

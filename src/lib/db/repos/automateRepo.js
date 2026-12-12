@@ -13,11 +13,14 @@ const DEFAULT_CONFIG = {
   timeWindowHours: 1,
   telegramBotToken: "",
   telegramChatId: "",
-  whatsappRecipient: "",
-  whatsappAdminNumbers: "",
   notifyOnDisable: true,
   notifyOnReEnable: true,
 };
+
+// Ignore retired integration fields from old databases and stale clients.
+function supportedConfig(config) {
+  return Object.fromEntries(Object.entries(config).filter(([key]) => !/^whatsapp/i.test(key)));
+}
 
 function normalizeUnit(unit) {
   return TIME_WINDOW_UNITS.includes(unit) ? unit : "hours";
@@ -47,7 +50,7 @@ export async function getAutomateConfig() {
   const db = await getAdapter();
   const row = db.get(`SELECT * FROM automateConfig WHERE id = 1`);
   if (!row) return { ...DEFAULT_CONFIG };
-  const data = parseJson(row.data, {});
+  const data = supportedConfig(parseJson(row.data, {}));
   const timeWindowUnit = normalizeUnit(data.timeWindowUnit);
   const timeWindowValue =
     positiveNumber(data.timeWindowValue) ?? valueFromHours(row.timeWindowHours, timeWindowUnit);
@@ -56,7 +59,6 @@ export async function getAutomateConfig() {
     failureThreshold: row.failureThreshold || 4,
     telegramBotToken: row.telegramBotToken || "",
     telegramChatId: row.telegramChatId || "",
-    whatsappRecipient: row.whatsappRecipient || "",
     ...data,
     timeWindowUnit,
     timeWindowValue,
@@ -74,9 +76,8 @@ export async function updateAutomateConfig(config = {}) {
     timeWindowUnit,
     telegramBotToken = "",
     telegramChatId = "",
-    whatsappRecipient = "",
     ...rest
-  } = config;
+  } = supportedConfig(config);
 
   const unit = normalizeUnit(timeWindowUnit);
   const value =
@@ -84,15 +85,14 @@ export async function updateAutomateConfig(config = {}) {
   const hours = windowToHours(value, unit);
 
   db.run(
-    `INSERT INTO automateConfig (id, enabled, failureThreshold, timeWindowHours, telegramBotToken, telegramChatId, whatsappRecipient, data)
-     VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO automateConfig (id, enabled, failureThreshold, timeWindowHours, telegramBotToken, telegramChatId, data)
+     VALUES (1, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        enabled = excluded.enabled,
        failureThreshold = excluded.failureThreshold,
        timeWindowHours = excluded.timeWindowHours,
        telegramBotToken = excluded.telegramBotToken,
        telegramChatId = excluded.telegramChatId,
-       whatsappRecipient = excluded.whatsappRecipient,
        data = excluded.data`,
     [
       enabled ? 1 : 0,
@@ -100,7 +100,6 @@ export async function updateAutomateConfig(config = {}) {
       hours,
       telegramBotToken || "",
       telegramChatId || "",
-      whatsappRecipient || "",
       stringifyJson({ ...rest, timeWindowValue: value, timeWindowUnit: unit }),
     ]
   );

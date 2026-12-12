@@ -103,6 +103,12 @@ Manage dashboard language, password and login mode, routing and network preferen
 | **Networking** | Manage proxy pools and configure public access through the available tunnel settings. |
 | **Dashboard** | Use light or dark themes, English or Indonesian labels, and server monitoring tools. |
 
+### Automation notifications
+
+Configure automatic failure handling and Telegram alerts in **Automate → Notifications**. Telegram uses the Bot API directly; no separate bot worker is required.
+
+The bundled WhatsApp bot, pairing controls, queue, and bot-only API routes have been removed. Existing databases remain compatible: historical migration 008 and its unused recipient column are retained, but retired bot settings are ignored and are not written back to configuration JSON. Existing session/queue files are not deleted automatically. WhatsApp community and sales contact links are ordinary external links, not a bot integration.
+
 ### Providers and clients
 
 The catalog includes services such as OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Groq, xAI, Mistral, and Ollama, alongside supported OAuth integrations such as Codex, Claude Code, GitHub Copilot, and Kiro.
