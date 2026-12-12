@@ -3,7 +3,7 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 const crypto = require("crypto");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const { pathToFileURL } = require("url");
 
 // Hardcoded listen address — no .env needed.
@@ -167,7 +167,7 @@ function solanaBridgeConfig() {
     .find((p) => fs.existsSync(p)) || path.join(repoRoot, "scripts", "solana2api.py");
   // venv lives outside the repo: a symlink inside the project makes Turbopack
   // panic while scanning the source tree during `next build`.
-  const python = [process.env.SOLANA2API_PYTHON, "/root/.solana2api-venv/bin/python", "/usr/bin/python3"]
+  const python = [process.env.SOLANA2API_PYTHON, path.join(os.homedir(), ".solana2api-venv", "bin", "python"), "/usr/bin/python3"]
     .find((p) => p && fs.existsSync(p));
   return { healthUrl, script, python, cwd: path.dirname(script) };
 }
@@ -191,9 +191,16 @@ async function spawnSolanaBridge() {
   }
   const hasXvfb = process.env.SOLANA2API_HEADLESS !== "1"
     && (fs.existsSync("/usr/bin/xvfb-run") || fs.existsSync("/usr/local/bin/xvfb-run"));
+  const preflight = spawnSync(cfg.python, ["-c", "import fastapi, uvicorn; from camoufox.async_api import AsyncCamoufox"], {
+    cwd: cfg.cwd, encoding: "utf8", timeout: 15_000,
+  });
+  if (preflight.error || preflight.status !== 0) {
+    console.error("[SolanaBridge] prerequisites unavailable; bridge skipped:", preflight.error?.message || preflight.stderr?.trim() || `exit ${preflight.status}`);
+    return;
+  }
   const child = hasXvfb
-    ? spawn("xvfb-run", ["-a", cfg.python, cfg.script], { cwd: cfg.cwd, stdio: "ignore", detached: false })
-    : spawn(cfg.python, [cfg.script], { cwd: cfg.cwd, stdio: "ignore", detached: false, env: { ...process.env, SOLANA2API_HEADLESS: "1" } });
+    ? spawn("xvfb-run", ["-a", cfg.python, cfg.script], { cwd: cfg.cwd, stdio: ["ignore", "inherit", "inherit"], detached: false })
+    : spawn(cfg.python, [cfg.script], { cwd: cfg.cwd, stdio: ["ignore", "inherit", "inherit"], detached: false, env: { ...process.env, SOLANA2API_HEADLESS: "1" } });
   solanaBridgeChild = child;
   console.log(`[SolanaBridge] starting ${cfg.script} (pid ${child.pid || "?"})`);
   child.on("error", (err) => console.error("[SolanaBridge] spawn failed:", err.message));

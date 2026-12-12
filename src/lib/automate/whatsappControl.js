@@ -1,4 +1,6 @@
 import { request } from "node:http";
+import { join } from "node:path";
+import { DATA_DIR } from "../dataDir.js";
 import { normalizeWhatsAppJid, normalizeWhatsAppPhone } from "./whatsappQueue.js";
 
 export class WhatsAppControlError extends Error {
@@ -13,7 +15,7 @@ export function whatsappControl(path, body) {
     const unavailable = () => reject(new WhatsAppControlError(503, "WhatsApp bot is unavailable. Try again shortly."));
     const payload = body === undefined ? undefined : JSON.stringify(body);
     const req = request({
-      socketPath: process.env.ROUTERMOD_WA_SOCKET || "/root/.routermod/whatsapp/control.sock",
+      socketPath: process.env.ROUTERMOD_WA_SOCKET || join(process.env.ROUTERMOD_WA_DIR || join(DATA_DIR, "whatsapp"), "control.sock"),
       path,
       method: payload ? "POST" : "GET",
       signal: AbortSignal.timeout(payload ? 45_000 : 2500),

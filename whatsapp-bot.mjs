@@ -2,17 +2,17 @@ import { WaClient, createStore } from "zapo-js";
 import { createSqliteStore } from "@zapo-js/store-sqlite";
 import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import os from "node:os";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, lstatSync, unlinkSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
+import { DATA_DIR } from "./src/lib/dataDir.js";
 
-const BASE = process.env.ROUTERMOD_WA_DIR || "/root/.routermod/whatsapp";
+const BASE = process.env.ROUTERMOD_WA_DIR || join(DATA_DIR, "whatsapp");
 const SESSION = join(BASE, "session");
 const NUMBER_FILE = join(BASE, "number.json");
-const SOCKET = join(BASE, "control.sock");
-const DB_PATH = process.env.ROUTERMOD_WA_DB || "/root/.routermod/db/whatsapp.sqlite";
+const SOCKET = process.env.ROUTERMOD_WA_SOCKET || join(BASE, "control.sock");
+const DB_PATH = process.env.ROUTERMOD_WA_DB || join(DATA_DIR, "db", "whatsapp.sqlite");
 const PAIRING_INTERVAL_MS = 150 * 1000;
 const RATE_LIMIT_COOLDOWN_MS = 20 * 60 * 1000;
 // After a restart, alerts queued while the bot was down are already stale.
@@ -421,7 +421,7 @@ async function joinGroup(invite) {
 }
 
 const ROUTER_PORT = process.env.ROUTERMOD_PORT || "1337";
-const DATA_DIR = process.env.DATA_DIR || join(os.homedir(), ".routermod");
+
 const commandInFlight = new Set();
 
 function routerCliToken() {
